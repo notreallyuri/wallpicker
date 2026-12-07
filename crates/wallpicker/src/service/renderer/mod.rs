@@ -132,19 +132,22 @@ struct Sample {
 
 fn usage_of(pid: u32) -> Usage {
     static LAST: Mutex<Option<Sample>> = Mutex::new(None);
-    let clients = gpu::clients(pid);
+    let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
+    usage_of_with(pid, gpu::clients(pid), Instant::now(), &mut last)
+}
+
+fn usage_of_with(pid: u32, clients: Vec<gpu::Client>, at: Instant, last: &mut Option<Sample>) -> Usage {
     let decoders = decoders(pid);
     let ticks: BTreeMap<u32, u64> = std::iter::once(pid)
         .chain(decoders.iter().copied())
         .map(|p| (p, super::app::cpu_ticks(&[p])))
         .collect();
     let now = Sample {
-        at: Instant::now(),
+        at,
         daemon: pid,
         gpu_ns: clients.iter().map(|c| c.engine_ns).sum(),
         ticks,
     };
-    let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
     let before = last.take().filter(|b| b.daemon == pid);
     let secs = before.as_ref().map(|b| now.at.duration_since(b.at).as_secs_f32()).filter(|s| *s > 0.0);
     // A decoder started since counts from its start: it's that recent.
@@ -250,12 +253,36 @@ mod tests {
 
     #[test]
     fn this_process_usage_reads_without_a_gpu() {
-        // The test process holds no GPU client: GPU use isn't reported.
+        // Inject an empty DRM client list: parent hosts (e.g. Electron terminals)
+        // can leak a /dev/dri/renderD* fd without O_CLOEXEC into the test process.
         let me = std::process::id();
-        let first = usage_of(me);
+        let start = Instant::now();
+        let mut last = None;
+        let first = usage_of_with(me, Vec::new(), start, &mut last);
         assert!(first.running && !first.gpu_reported && first.gpu.is_none());
         assert!(first.memory_mb > 0.0);
-        assert!(usage_of(me).cpu.is_some());
+        let second = usage_of_with(me, Vec::new(), start + Duration::from_secs(1), &mut last);
+        assert!(!second.gpu_reported && second.gpu.is_none());
+        assert!(second.cpu.is_some());
         assert!(decoders(me).is_empty());
+    }
+
+    #[test]
+    fn usage_computes_gpu_rate_and_memory_from_clients() {
+        let me = std::process::id();
+        let start = Instant::now();
+        let mut last = None;
+        let client = |engine_ns: u64| gpu::Client {
+            id: "1".into(),
+            pdev: None,
+            engine_ns,
+            memory: BTreeMap::from([("vram".into(), 32 * 1024 * 1024)]),
+        };
+        let first = usage_of_with(me, vec![client(1_000_000_000)], start, &mut last);
+        assert!(first.running && first.gpu_reported && first.gpu.is_none());
+        assert_eq!(first.gpu_memory_mb.get("vram"), Some(&32.0));
+        let second = usage_of_with(me, vec![client(1_500_000_000)], start + Duration::from_secs(2), &mut last);
+        assert!(second.gpu_reported);
+        assert_eq!(second.gpu, Some(25.0));
     }
 }
