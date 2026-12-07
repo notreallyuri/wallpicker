@@ -101,7 +101,7 @@ DialogFrame {
             file: "Yandere.qml",
             blurb: "High-resolution anime scans."
         }
-    ]
+    ].filter(s => s.slug !== "workspaces" || Desktop.workspaceWallpapers)
     /// The section shown.
     property string current: "general"
     readonly property var section: sections.find(s => s.slug === current) || sections[0]

@@ -80,7 +80,7 @@ impl State {
         let parent = screen.layer.wl_surface();
         // Nothing shown yet: nothing to come in over.
         let transition = transition.filter(|_| screen.drawn.is_some());
-        let (Some(mut transition), Some(alpha_modifier)) = (transition, &self.alpha_modifier) else {
+        let Some(mut transition) = transition else {
             place.apply(parent, screen.viewport.as_ref());
             parent.attach(Some(&buffer), 0, 0);
             parent.damage_buffer(0, 0, w as i32, h as i32);
@@ -100,22 +100,25 @@ impl State {
             &self.qh,
             surface,
             Layer::Background,
-            Some("wallpicker"),
+            Some(self.wallpaper_namespace),
             Some(&screen.output),
         );
         layer.set_anchor(Anchor::all());
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         let surface = layer.wl_surface().clone();
-        let alpha = alpha_modifier.get_surface(&surface, &self.qh, Quiet);
-        let gpu = if transition.effect.shader().is_some() {
+        let alpha = self
+            .alpha_modifier
+            .as_ref()
+            .map(|modifier| modifier.get_surface(&surface, &self.qh, Quiet));
+        let gpu = if transition.effect.needs_shader(alpha.is_some()) {
             let result = self
                 .gpu_device()
                 .and_then(|device| Target::new(device, &surface, (w, h), &made.pixels, transition.effect));
             match result {
                 Ok(target) => Some(target),
                 Err(e) => {
-                    eprintln!("wallpicker: shader transition unavailable, using Fade: {e}");
+                    eprintln!("wallpicker: shader transition unavailable: {e}");
                     transition.effect = Effect::Fade;
                     None
                 }
@@ -123,7 +126,23 @@ impl State {
         } else {
             None
         };
-        alpha.set_multiplier(0);
+        if gpu.is_none() && alpha.is_none() {
+            // No GPU and no compositor opacity: attach the final still directly.
+            if let Some(viewport) = &viewport {
+                viewport.destroy();
+            }
+            let screen = &self.screens[i];
+            let parent = screen.layer.wl_surface();
+            place.apply(parent, screen.viewport.as_ref());
+            parent.attach(Some(&buffer), 0, 0);
+            parent.damage_buffer(0, 0, w as i32, h as i32);
+            screen.layer.commit();
+            self.in_flight.push((buffer, pool));
+            return Ok(true);
+        }
+        if let Some(alpha) = &alpha {
+            alpha.set_multiplier(0);
+        }
         // No buffer until configure has been acknowledged by SCTK.
         layer.commit();
         let overlay = Overlay {
@@ -168,7 +187,9 @@ impl State {
             // the static wallpaper. The next callback retires the endpoint.
             o.endpoint_pending = t >= 1.0;
         } else {
-            o.alpha.set_multiplier((t * f64::from(u32::MAX)) as u32);
+            if let Some(alpha) = &o.alpha {
+                alpha.set_multiplier((t * f64::from(u32::MAX)) as u32);
+            }
             o.surface.damage_buffer(0, 0, o.size.0 as i32, o.size.1 as i32);
             o.surface.commit();
         }

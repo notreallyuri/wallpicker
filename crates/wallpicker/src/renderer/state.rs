@@ -33,6 +33,9 @@ pub(super) struct State {
     pub(super) outputs: OutputState,
     pub(super) compositor: CompositorState,
     pub(super) layer_shell: LayerShell,
+    /// KWin derives window type from the namespace, independently of layer.
+    /// Desktop surfaces must not receive normal window open/close effects.
+    pub(super) wallpaper_namespace: &'static str,
     pub(super) shm: Shm,
     pub(super) viewporter: Option<WpViewporter>,
     /// For transitions: without them, a cut.
@@ -73,6 +76,13 @@ pub(super) fn setup(
         connection: conn.clone(),
         gpu: None,
         gpu_unavailable: None,
+        wallpaper_namespace: if globals.contents().with_list(|list| {
+            list.iter().any(|global| global.interface == "org_kde_plasma_shell")
+        }) {
+            "desktop"
+        } else {
+            "wallpicker"
+        },
         registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &qh),
         alpha_modifier: globals.bind::<WpAlphaModifierV1, State, Quiet>(&qh, 1..=1, Quiet).ok(),

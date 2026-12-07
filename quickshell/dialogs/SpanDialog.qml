@@ -181,9 +181,9 @@ Dialog {
             }
             Btn {
                 variant: "ghost"
-                text: "From Hyprland"
+                text: "From desktop"
                 implicitHeight: 32
-                tip: "Place them as in Hyprland's layout again, the bezels apart"
+                tip: "Place them as in the desktop layout again, the bezels apart"
                 onClicked: dialog.load(true)
             }
         }

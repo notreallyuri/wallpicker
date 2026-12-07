@@ -326,7 +326,7 @@ fn alpha_and_framing(device: &Rc<Device>, painter: &Rc<Painter>, budget: &Budget
 fn transition_shaders_still_compile(device: &Rc<Device>) {
     use crate::renderer::transition::Transition;
     device.context.current(None).unwrap();
-    for kind in ["wipe", "wave", "left", "right", "top", "bottom", "grow", "outer"] {
+    for kind in ["fade", "wipe", "wave", "left", "right", "top", "bottom", "grow", "outer"] {
         let effect = Transition::from_setting(kind, 100).unwrap().effect;
         let program = program::compile(&device.gl, effect.shader().unwrap()).unwrap();
         // SAFETY: program belongs to this current context.

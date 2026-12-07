@@ -28,7 +28,7 @@ Rectangle {
         Backend.request("settings.stop_program", {
             name: name
         }, () => {
-            Toasts.info("Stopped " + name, "If it's in Hyprland's autostart, take it out there or it starts again at login.");
+            Toasts.info("Stopped " + name, "If it's in your desktop's autostart, take it out there or it starts again at login.");
             conflicts.stopping = "";
             conflicts.check();
         }, e => {

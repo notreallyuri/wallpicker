@@ -6,7 +6,6 @@
 import QtQuick
 import Quickshell
 import qs.services
-import Quickshell.Hyprland
 import Quickshell.Wayland
 
 PanelWindow {
@@ -29,7 +28,14 @@ PanelWindow {
         comeIn.restart();
     }
 
-    screen: Quickshell.screens.find(s => Hyprland.focusedMonitor && s.name === Hyprland.focusedMonitor.name) || Quickshell.screens[0]
+    // Load compositor-specific focus only in its session. Else use the first
+    // Qt screen consistently; wallpaper targets remain independently selectable.
+    Loader {
+        id: focusProvider
+        active: Desktop.hyprland
+        source: "HyprlandFocus.qml"
+    }
+    screen: Quickshell.screens.find(s => focusProvider.item && s.name === focusProvider.item.monitorName) || Quickshell.screens[0]
     anchors {
         top: true
         bottom: true

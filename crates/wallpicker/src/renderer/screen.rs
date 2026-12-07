@@ -58,7 +58,7 @@ pub(super) struct Overlay {
     pub(super) endpoint_pending: bool,
     pub(super) layer: LayerSurface,
     pub(super) surface: wl_surface::WlSurface,
-    pub(super) alpha: WpAlphaModifierSurfaceV1,
+    pub(super) alpha: Option<WpAlphaModifierSurfaceV1>,
     pub(super) viewport: Option<WpViewport>,
     pub(super) buffer: wl_buffer::WlBuffer,
     /// The picture's memory, for the layer surface's buffer at the end.
@@ -72,7 +72,9 @@ impl Drop for Overlay {
     fn drop(&mut self) {
         // EGL resources and native window go before their Wayland surface.
         self.gpu.take();
-        self.alpha.destroy();
+        if let Some(alpha) = &self.alpha {
+            alpha.destroy();
+        }
         if let Some(v) = &self.viewport {
             v.destroy();
         }

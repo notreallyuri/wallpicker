@@ -275,6 +275,18 @@ fn private_wayland_animated_lifecycle() {
         s["playback_workers"] == 1 && s["screens"][0]["playback"].is_null()
     });
 
+    // Exercise the temporary static layers too: KWin must classify these as
+    // desktops, just like the persistent and animated surfaces (role checker).
+    for kind in ["fade", "left"] {
+        renderer
+            .show(monitors[0].clone(), (still.clone(), None), super::Transition::from_setting(kind, 80))
+            .unwrap()
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap();
+        wait(&renderer, |s| s["screens"][0]["fading"] == false);
+    }
+
     // A solo source also keeps advancing through repeated adjustment handoffs.
     let before = renderer.status().unwrap();
     let mut request = batch(&source, &monitors[1..]);

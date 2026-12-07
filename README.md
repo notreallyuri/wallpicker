@@ -5,6 +5,7 @@
 # wallpicker
 
 A visual wallpaper picker for Hyprland with its own native Wayland renderer.
+KDE Plasma Wayland integration is in progress (see below).
 Noctalia is optional, for wallpaper-derived colors.
 
 - **Local**: a thumbnail grid of the images in your wallpaper folders, 60 a page (only one page
@@ -86,7 +87,7 @@ Noctalia is optional, for wallpaper-derived colors.
   to a 24" 1080p gets the share it really covers): click a monitor in or out, drag it to where
   it stands on your desk (it snaps to the others, the bezel width apart, or lined up with
   them; anywhere along an edge), then **Span**. Your Hyprland layout isn't touched: the
-  arrangement is wallpicker's own, kept for next time (**From Hyprland** starts it over). The
+  arrangement is wallpicker's own, kept for next time (**From desktop** starts it over). The
   span's monitors then act as one: one **Spanned** pill (them as arranged, one picture);
   picked, a click on a tile spans that picture across them; the other monitors carry on on
   their own. Picked (or right-clicked), the control panel frames the span shown: zoom, move and
@@ -516,6 +517,26 @@ The new client requires a daemon with render protocol version 1 and reports when
 a restart. Animated requests retain their original identities; with playback off the
 renderer shows their first frame. Static preflight reads image headers (presets decode every image completely); a
 source that can't be prepared fails only its own monitor.
+
+## KDE Plasma Wayland (in progress)
+
+The first compatibility layer uses shared Wayland output discovery and loads Hyprland's
+picker focus adapter only in a Hyprland session. On Plasma, the picker opens on the first
+screen reported by Qt; choose wallpaper targets using the monitor pills. Workspace wallpaper
+settings are hidden outside Hyprland. KDE virtual desktops and activities are not integrated yet.
+
+On KWin, wallpaper surfaces use its `desktop` namespace so window opening/closing effects
+cannot add a second shrinking animation when a transition surface is retired.
+
+Static shader transitions no longer require the alpha-modifier protocol. Fade uses compositor
+opacity when available, otherwise a GPU shader. If hardware EGL is unavailable, effects fall
+back to compositor Fade, or a cut when neither path is available.
+
+Private KWin tests cover animated rendering lifecycle, but do not include Plasma's desktop
+shell. Wallpaper stacking alongside Plasma's icons, widgets and panels, fractional scaling,
+rotation and physical hotplug still need desktop validation. Do not treat this as full Plasma
+support yet. Once desktop stacking is qualified, `wallpicker daemon` is the command to add to
+Plasma's System Settings → Autostart for restoration and slideshow.
 
 ## Troubleshooting
 

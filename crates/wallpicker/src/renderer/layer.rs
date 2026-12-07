@@ -59,7 +59,9 @@ impl LayerShellHandler for State {
             let starting = o.started.is_none();
             if let Some(gpu) = &o.gpu {
                 // The shader supplies premultiplied pixel alpha. No modifier fade.
-                o.alpha.set_multiplier(u32::MAX);
+                if let Some(alpha) = &o.alpha {
+                    alpha.set_multiplier(u32::MAX);
+                }
                 let t = o.started.map_or(0.0, |start| o.transition.progress(start.elapsed()));
                 if let Err(e) = gpu.draw(t) {
                     eprintln!("wallpicker: shader transition failed to map: {e}");

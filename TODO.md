@@ -331,15 +331,15 @@ metadata is optional enrichment. KDE testing is required before claiming support
 - [ ] Test wallpaper stacking in a real Plasma session: background layers must remain
   visible without breaking desktop icons, clicks, widgets or panels. Decide whether
   Plasma-specific integration is needed.
-- [ ] Remove the alpha-modifier requirement from shader transitions. Provide shader Fade
+- [x] Remove the alpha-modifier requirement from shader transitions. Provide shader Fade
   when compositor opacity is unavailable; retain compositor Fade where supported.
 - [ ] Verify temporary-layer stacking and final buffer handoff on KWin, including
   replacement, cut, resize, disconnect and shutdown. Preserve the exact-endpoint handoff
   that fixes Slide ghosting on Hyprland.
-- [ ] Replace the picker's Hyprland-only focused-monitor selection with a portable fallback;
+- [x] Replace the picker's Hyprland-only focused-monitor selection with a portable fallback;
   make selection behavior explicit when focus cannot be queried.
-- [ ] Hide unsupported per-workspace controls on other compositors initially. Investigate
-  KDE virtual desktops/activities and their wallpaper semantics before implementing support.
+- [x] Hide unsupported per-workspace controls on other compositors initially.
+- [ ] Investigate KDE virtual desktops/activities and their wallpaper semantics before implementing support.
 - [ ] Update compositor-specific UI text, autostart instructions and documentation; verify
   daemon startup, restoration, slideshow and spanning under Plasma Wayland.
 

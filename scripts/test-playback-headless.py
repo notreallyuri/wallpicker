@@ -18,7 +18,11 @@ def main():
     parser.add_argument("--fallback", action="store_true", help="qualify representative stills with software EGL rejected")
     parser.add_argument("--daemon", action="store_true",
                         help="drive the real daemon and CLI: playback policy, pause, restore (needs Pillow)")
+    parser.add_argument("--check-desktop-role", action="store_true",
+                        help="assert KWin classifies wallpaper surfaces as desktops (needs qdbus6)")
     args = parser.parse_args()
+    if args.check_desktop_role and not shutil.which("qdbus6"):
+        parser.error("--check-desktop-role requires qdbus6")
     for binary in ("kwin_wayland", "dbus-run-session", "kscreen-doctor", "fusermount3", "timeout", "cargo"):
         if not shutil.which(binary):
             parser.error(f"missing required executable: {binary}")
@@ -38,6 +42,8 @@ def main():
             path.mkdir(mode=0o700)
             env[key] = str(path)
         env["QT_QPA_PLATFORM"] = "offscreen"
+        if args.check_desktop_role:
+            env["QT_FORCE_STDERR_LOGGING"] = "1"
         env["QT_NO_XDG_DESKTOP_PORTAL"] = "1"
         env["WALLPICKER_PRIVATE_COMPOSITOR"] = "1"
         env["WALLPICKER_TEST_EXECUTABLE"] = str(root / "target/debug/wallpicker")
@@ -63,6 +69,34 @@ def main():
                     time.sleep(0.05)
                 env["WAYLAND_DISPLAY"] = "wallpicker-test"
                 env["DBUS_SESSION_BUS_ADDRESS"] = (base / "private-bus").read_text()
+                if args.check_desktop_role:
+                    deadline = time.monotonic() + 10
+                    while True:
+                        ready = subprocess.run([
+                            "qdbus6", "org.kde.KWin", "/Scripting", "org.freedesktop.DBus.Introspectable.Introspect"
+                        ], env=env, capture_output=True, text=True, timeout=5)
+                        if ready.returncode == 0:
+                            break
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError(f"KWin scripting did not start: {ready.stderr}")
+                        time.sleep(0.1)
+                    check = base / "desktop-role.js"
+                    check.write_text("""workspace.windowAdded.connect(function(window) {
+    if (/^wallpicker(?:-|$)/.test(String(window.resourceClass))) {
+        console.warn(window.desktopWindow && !window.normalWindow
+              ? "WALLPICKER_DESKTOP_ROLE_OK" : "WALLPICKER_DESKTOP_ROLE_FAIL");
+    }
+});
+""")
+                    loaded = subprocess.run([
+                        "qdbus6", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting.loadScript", str(check)
+                    ], env=env, capture_output=True, text=True, check=True, timeout=5)
+                    script_id = int(loaded.stdout.strip())
+                    if script_id < 0:
+                        raise RuntimeError("KWin failed to load desktop-role check")
+                    subprocess.run([
+                        "qdbus6", "org.kde.KWin", f"/Scripting/Script{script_id}", "org.kde.kwin.Script.run"
+                    ], env=env, check=True, timeout=5)
                 if args.fallback:
                     # Only the test renderer gets software EGL; KWin was already
                     # started with the original environment on its private bus.
@@ -75,6 +109,11 @@ def main():
                         "private_wayland_representative_fallback" if args.fallback else "private_wayland_animated_lifecycle",
                         "--", "--ignored", "--nocapture",
                     ], cwd=root, env=env, check=True, timeout=120)
+                if args.check_desktop_role:
+                    messages = log.read_text()
+                    if "WALLPICKER_DESKTOP_ROLE_FAIL" in messages or "WALLPICKER_DESKTOP_ROLE_OK" not in messages:
+                        raise RuntimeError("wallpaper surfaces were not classified as desktops")
+                    print("KWin desktop-role check passed")
             except BaseException:
                 print(log.read_text()[-10000:])
                 raise

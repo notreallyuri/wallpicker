@@ -94,7 +94,7 @@ pub fn show_with(
         }
     }
     Err(Error::Invalid(
-        "started wallpicker daemon, but it didn't come up; start it from Hyprland's autostart".into(),
+        "started wallpicker daemon, but it didn't come up; start it from your desktop's autostart".into(),
     ))
 }
 

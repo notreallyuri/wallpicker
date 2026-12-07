@@ -27,7 +27,7 @@ impl OutputHandler for State {
         let viewport = self.viewporter.as_ref().map(|v| v.get_viewport(&surface, qh, Quiet));
         let layer =
             self.layer_shell
-                .create_layer_surface(qh, surface, Layer::Background, Some("wallpicker"), Some(&output));
+                .create_layer_surface(qh, surface, Layer::Background, Some(self.wallpaper_namespace), Some(&output));
         layer.set_anchor(Anchor::all());
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);

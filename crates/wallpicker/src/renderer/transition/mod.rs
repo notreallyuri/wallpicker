@@ -83,9 +83,14 @@ impl Transition {
 }
 
 impl Effect {
+    /// Compositor opacity avoids a GPU allocation for Fade where available.
+    pub(in crate::renderer) fn needs_shader(self, compositor_opacity: bool) -> bool {
+        self != Self::Fade || !compositor_opacity
+    }
+
     pub(in crate::renderer) fn shader(self) -> Option<&'static str> {
         match self {
-            Self::Fade => None,
+            Self::Fade => Some("vec4 effect(vec2 uv) { return picture(uv) * progress; }"),
             Self::Wipe => Some(wipe::SHADER),
             Self::Slide(_) => Some(slide::SHADER),
             Self::Circle { shrinking: false, .. } => Some(circle::GROW),
@@ -121,6 +126,16 @@ fn random(limit: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transitions_without_compositor_opacity_use_shaders() {
+        for kind in ["fade", "wipe", "left", "right", "top", "bottom", "grow", "outer", "wave"] {
+            let effect = Transition::from_setting(kind, 800).unwrap().effect;
+            assert!(effect.needs_shader(false), "{kind}");
+            assert!(effect.shader().is_some(), "{kind}");
+            assert_eq!(effect.needs_shader(true), kind != "fade");
+        }
+    }
 
     #[test]
     fn settings_select_implemented_effects() {

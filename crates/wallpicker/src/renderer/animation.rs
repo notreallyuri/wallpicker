@@ -389,7 +389,7 @@ impl State {
             &self.qh,
             surface,
             Layer::Background,
-            Some("wallpicker"),
+            Some(self.wallpaper_namespace),
             Some(&self.screens[i].output),
         );
         layer.set_anchor(Anchor::all());
