@@ -321,10 +321,13 @@ Keep these contracts when extending presets:
 - If an active-preset indicator is added, derive it from the current setup rather than
   keeping a flag that becomes stale after adjustments or automation.
 
-## KDE Plasma Wayland compatibility
+## KDE Plasma Wayland compatibility (paused)
 
-Implemented: shared `wl_output`/`xdg-output` monitor discovery; Hyprland focus/workspace
-metadata is optional enrichment. KDE testing is required before claiming support.
+Paused for now while focusing on Hyprland. Early WIP (KWin `desktop` namespace, shader Fade
+without `alpha-modifier`, optional Hyprland focus adapter) is parked on branch `wip/kde-plasma`.
+
+Implemented on `main`: shared `wl_output`/`xdg-output` monitor discovery; Hyprland
+focus/workspace metadata is optional enrichment. KDE testing is required before claiming support.
 
 - [ ] Verify fractional scale, rotation and refreshed monitor snapshots after hotplug on
   real KDE displays.
